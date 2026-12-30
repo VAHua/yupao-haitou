@@ -4,7 +4,7 @@
 >
 > 上传简历 → AI 提炼亮点 → 精准筛选岗位 → 智能沟通跟进 → 投递数据复盘。把重复繁琐的事交给工具，把时间留给面试和选择。
 
-- **当前版本**：1.0.7
+- **当前版本**：1.0.8
 - **作者**：VAH
 - **许可证**：GPL-3.0-or-later（GNU General Public License v3.0 or later）
 - **适用站点**：`https://yupao.com/*`
@@ -236,7 +236,6 @@ AI 每次回复前会先输出一个 JSON 结构化判断，脚本据此执行�
 
 - 安装文件：`https://raw.githubusercontent.com/VAHua/yupao-haitou/main/yupao-haitou.user.js`
 - 更新检测：`https://raw.githubusercontent.com/VAHua/yupao-haitou/main/yupao-haitou.meta.js`
-- 项目主页：https://github.com/VAHua/yupao-haitou
 
 ---
 ## 使用说明
@@ -531,6 +530,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ---
 
 ## 更新日志
+
+### 1.0.8（2026-12-30）
+
+- 调整：脚本「友情链接」弹窗移除同系列脚本的 GitHub 按钮，仅保留 Greasy Fork / ScriptCat
+- 优化：版本检测相关提示文案不再显示 GitHub 字样
+- 文档：README 移除脚本 GitHub 项目主页地址
 
 ### 1.0.7（2026-12-30）
 
