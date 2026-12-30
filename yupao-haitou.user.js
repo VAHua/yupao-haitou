@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-鱼泡招聘海投助手
 // @namespace    vah-yupao-assistant
-// @version      1.0.1
+// @version      1.0.2
 // @description  VAH 出品的鱼泡招聘 AI 求职工作台：鱼泡招聘职位搜索、投递与沟通、多维筛选、官方经验学历筛选、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、多日未读自动跟进、投递数据可视化、定时投递、投递完成后自动关机、跨城市任务队列与断点续投、风控分级与验证码暂停通知、关键消息提醒与人工接管、日志导出、配置备份与 Android 模块互通
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -365,7 +365,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "1.0.1",
+    version: "1.0.2",
     copyright: "© 2026 VAH",
   };
 
@@ -22621,6 +22621,58 @@
           const rect = el.getBoundingClientRect();
           const area = rect.width * rect.height;
           if (rect.width >= 80 && rect.height >= 30 && area < bestArea) {
+            best = el;
+            bestArea = area;
+          }
+        }
+      }
+      return best;
+    },
+
+    findLimitToastElement() {
+      const selectors = [
+        '[class*="toast"]',
+        '[class*="Toast"]',
+        '[class*="tip"]',
+        '[class*="Tip"]',
+        '[class*="message"]',
+        '[class*="Message"]',
+        '[class*="msg"]',
+        '[class*="Msg"]',
+        '[class*="notice"]',
+        '[class*="Notice"]',
+        '[class*="alert"]',
+        '[class*="Alert"]',
+        '[class*="warn"]',
+        '[class*="Warn"]',
+        '[role="alert"]',
+        '[role="status"]',
+        '[id*="toast"]',
+        '[id*="tip"]',
+        '[id*="message"]',
+      ];
+      const seen = new Set();
+      let best = null;
+      let bestArea = Infinity;
+      for (const selector of selectors) {
+        let nodes;
+        try {
+          nodes = document.querySelectorAll(selector);
+        } catch (e) {
+          continue;
+        }
+        for (const el of nodes) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          if (this.isOwnElement(el) || !this.isVisible(el, 30, 14)) continue;
+          const text = el.innerText || el.textContent || "";
+          if (!this.isLimitText(text)) continue;
+          const normalized = this.normalize(text);
+          if (!normalized || normalized.length > 80) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 720 || rect.height > 220) continue;
+          const area = rect.width * rect.height;
+          if (area < bestArea) {
             best = el;
             bestArea = area;
           }
