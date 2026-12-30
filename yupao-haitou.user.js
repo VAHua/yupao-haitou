@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-鱼泡招聘海投助手
 // @namespace    vah-yupao-assistant
-// @version      1.0.7
+// @version      1.0.8
 // @description  VAH 出品的鱼泡招聘 AI 求职工作台：鱼泡招聘职位搜索、投递与沟通、多维筛选、官方经验学历筛选、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、多日未读自动跟进、投递数据可视化、定时投递、投递完成后自动关机、跨城市任务队列与断点续投、风控分级与验证码暂停通知、关键消息提醒与人工接管、日志导出、配置备份与 Android 模块互通
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -366,7 +366,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "1.0.7",
+    version: "1.0.8",
     copyright: "© 2026 VAH",
   };
 
@@ -387,10 +387,6 @@
               label: "ScriptCat",
               url: "https://scriptcat.org/zh-CN/script-show-page/9655",
             },
-            {
-              label: "GitHub",
-              url: "https://github.com/VAHua/boss-haitou",
-            },
           ],
         },
         {
@@ -404,10 +400,6 @@
             {
               label: "ScriptCat",
               url: "https://scriptcat.org/zh-CN/script-show-page/9670",
-            },
-            {
-              label: "GitHub",
-              url: "https://github.com/VAHua/zhilian-haitou",
             },
           ],
         },
@@ -423,10 +415,6 @@
               label: "ScriptCat",
               url: "https://scriptcat.org/zh-CN/script-show-page/9923",
             },
-            {
-              label: "GitHub",
-              url: "https://github.com/VAHua/liepin-haitou",
-            },
           ],
         },
         {
@@ -441,10 +429,6 @@
               label: "ScriptCat",
               url: "https://scriptcat.org/zh-CN/script-show-page/9935",
             },
-            {
-              label: "GitHub",
-              url: "https://github.com/VAHua/51job-haitou",
-            },
           ],
         },
         {
@@ -458,10 +442,6 @@
             {
               label: "ScriptCat",
               url: "https://scriptcat.org/zh-CN/script-show-page/9936",
-            },
-            {
-              label: "GitHub",
-              url: "https://github.com/VAHua/yupao-haitou",
             },
           ],
         },
@@ -15110,7 +15090,7 @@
       `;
       const versionBadge = title.querySelector(".bhp-brand-ver");
       if (versionBadge) {
-        versionBadge.title = "点击检查 GitHub 更新";
+        versionBadge.title = "点击检查更新";
         versionBadge.addEventListener("mousedown", (e) => e.stopPropagation());
         versionBadge.addEventListener("click", (e) => {
           e.preventDefault();
@@ -15868,7 +15848,7 @@
       updateBtn.type = "button";
       updateBtn.className = "bhp-footer-links-btn";
       updateBtn.textContent = "检查更新";
-      updateBtn.title = "检测 GitHub 上的最新版本";
+      updateBtn.title = "检测最新版本";
       updateBtn.addEventListener("click", () => AutoUpdate.check(true));
       const helpBtn = document.createElement("button");
       helpBtn.type = "button";
@@ -16584,7 +16564,7 @@
       if (manual && badge) {
         badge.textContent = "检测中...";
         badge.classList.remove("has-update");
-        badge.title = "正在检测 GitHub 更新...";
+        badge.title = "正在检测更新...";
       }
       try {
         const text = await this.fetchText(AUTO_UPDATE.META_URL);
@@ -16729,8 +16709,8 @@
       const hasUpdate = !!(this.available && this.getDismissedVersion() !== this.available.version);
       badge.classList.toggle("has-update", hasUpdate);
       badge.title = hasUpdate
-        ? `发现新版本 v${this.available.version}，点击检查 GitHub 更新`
-        : "点击检查 GitHub 更新";
+        ? `发现新版本 v${this.available.version}，点击检查更新`
+        : "点击检查更新";
     },
 
     openDownload() {
@@ -26142,6 +26122,10 @@
   };
 
   const RELEASE_NOTES = {
+    "1.0.8": [
+      "调整：脚本「友情链接」弹窗移除同系列脚本的 GitHub 按钮，仅保留 Greasy Fork / ScriptCat",
+      "优化：版本检测相关提示文案不再显示 GitHub 字样"
+    ],
     "1.0.7": [
       "调整：检测到新版本时的「前往更新」改为打开 ScriptCat 脚本页，不再跳转 Greasy Fork"
     ],
