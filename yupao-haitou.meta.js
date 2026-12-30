@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-鱼泡招聘海投助手
 // @namespace    vah-yupao-assistant
-// @version      1.0.3
+// @version      1.0.4
 // @description  VAH 出品的鱼泡招聘 AI 求职工作台：鱼泡招聘职位搜索、投递与沟通、多维筛选、官方经验学历筛选、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、多日未读自动跟进、投递数据可视化、定时投递、投递完成后自动关机、跨城市任务队列与断点续投、风控分级与验证码暂停通知、关键消息提醒与人工接管、日志导出、配置备份与 Android 模块互通
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -15,6 +15,7 @@
 // @homepageURL  https://github.com/VAHua/yupao-haitou
 // @supportURL   https://github.com/VAHua/yupao-haitou/issues
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @run-at       document-start
 // @icon         https://www.yupao.com/favicon.ico
 // @connect      vah-activation.dtvery666666.workers.dev
