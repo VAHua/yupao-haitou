@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI-鱼泡招聘海投助手
 // @namespace    vah-yupao-assistant
-// @version      1.0.8
+// @version      1.0.9
 // @description  VAH 出品的鱼泡招聘 AI 求职工作台：鱼泡招聘职位搜索、投递与沟通、多维筛选、官方经验学历筛选、已投递公司去重、PDF/Word/TXT 简历 AI 分析、个性化开场白、结构化 AI 回复、HR 拒绝识别、智能简历发送、多日未读自动跟进、投递数据可视化、定时投递、投递完成后自动关机、跨城市任务队列与断点续投、风控分级与验证码暂停通知、关键消息提醒与人工接管、日志导出、配置备份与 Android 模块互通
 // @author       VAH
 // @copyright    Copyright (c) 2026 VAH
@@ -366,7 +366,7 @@
     author: "VAH",
     tagline: "简历驱动 · 智能投递",
     chatTagline: "简历驱动 · 智能沟通",
-    version: "1.0.8",
+    version: "1.0.9",
     copyright: "© 2026 VAH",
   };
 
@@ -12465,9 +12465,11 @@
       base
     ).filter((el) => lpIsVisible(el));
     if (!buttons.length) {
-      buttons = lpDeepQueryAll("button, a, [role='button'], input[type='submit'], [class*='send-btn'], [class*='btn-send'], button[class*='send']", base).filter(
+      buttons = lpDeepQueryAll("button, a, [role='button'], input[type='submit'], [class*='send-btn'], [class~='btn-send'], button[class*='send']", base).filter(
         (el) =>
           lpIsVisible(el) &&
+          !/sendimg|sendfile|send-img|send-file|upload|attach|emoji|image|img/i.test(`${el.id || ""} ${typeof el.className === "string" ? el.className : ""} ${el.getAttribute("title") || ""} ${el.getAttribute("aria-label") || ""}`) &&
+          !(el.querySelector && el.querySelector('input[type="file"]')) &&
           /^(发送|发送消息|send)$/i.test(lpNormalizeText(el.innerText || el.textContent || el.value || ""))
       );
     }
@@ -24623,7 +24625,7 @@
 
     async tryAutoFollowUp(hrKey, forcedRecord = null) {
       try {
-        if (!state.isRunning) return false;
+        if (typeof ForceGate !== "undefined" && ForceGate.started && ForceGate.isBlocked()) return false;
         const cfg = FollowUpManager.getConfig();
         if (!cfg.enabled) return false;
         const last = this.getLastConversationMessage ? this.getLastConversationMessage() : null;
@@ -24668,6 +24670,252 @@
       } catch (error) {
         this.log(`自动跟进出错：${(error && error.message) || error}`);
         return false;
+      }
+    },
+
+    getChatListItems() {
+      try {
+        const selectors = [
+          ".im-ui-contact-item",
+          "[class*='im-ui-contact-item']",
+          "[class*='contact-item']",
+          "[class*='session-item']",
+          "[class*='conversation-item']",
+          "[class*='chat-item']",
+        ];
+        const seen = new Set();
+        const out = [];
+        for (const sel of selectors) {
+          let nodes = [];
+          try {
+            nodes = lpDeepQueryAll(sel);
+          } catch (e) {
+            nodes = [];
+          }
+          for (const el of nodes) {
+            if (!el || seen.has(el) || lpIsOwnUi(el) || !lpIsVisible(el)) continue;
+            const text = lpNormalizeText(el.innerText || el.textContent || "");
+            if (!text) continue;
+            seen.add(el);
+            out.push({ el, text });
+          }
+          if (out.length) break;
+        }
+        return out;
+      } catch (e) {
+        return [];
+      }
+    },
+
+    getChatListScrollContainer() {
+      try {
+        const selectors = [
+          ".im-ui-contact-list",
+          "[class*='contact-list']",
+          "[class*='session-list']",
+          "[class*='conversation-list']",
+          "[class*='chat-list']",
+          ".user-list-content",
+        ];
+        for (const sel of selectors) {
+          let nodes = [];
+          try {
+            nodes = lpDeepQueryAll(sel);
+          } catch (e) {
+            nodes = [];
+          }
+          for (const el of nodes) {
+            if (lpIsOwnUi(el)) continue;
+            if (el.scrollHeight > el.clientHeight + 20) {
+              try {
+                const st = window.getComputedStyle(el);
+                if (/(auto|scroll|overlay)/.test(st.overflowY || "")) return el;
+              } catch (e) {
+                // 忽略
+              }
+            }
+          }
+        }
+        const first = this.getChatListItems()[0];
+        let p = first && first.el.parentElement;
+        while (p && p !== document.body) {
+          if (p.scrollHeight > p.clientHeight + 20) {
+            try {
+              const st = window.getComputedStyle(p);
+              if (/(auto|scroll|overlay)/.test(st.overflowY || "")) return p;
+            } catch (e) {
+              // 忽略
+            }
+          }
+          p = p.parentElement;
+        }
+      } catch (e) {
+        // 忽略
+      }
+      return null;
+    },
+
+    canRunFollowUpBatch() {
+      try {
+        if (typeof isChatRunContext === "function" && isChatRunContext()) return true;
+        return typeof lpGetChatContainer === "function" && !!lpGetChatContainer();
+      } catch (e) {
+        return false;
+      }
+    },
+
+    matchFollowUpRecord(record, itemText) {
+      try {
+        if (!record || !itemText) return 0;
+        const plain = (s) => String(s || "").replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, "").toLowerCase();
+        const compact = (s) => String(s || "").replace(/[\s\u200B-\u200D\u2060\uFEFF（）()【】\[\]{}·•,，.。;；:：\-_/\\|｜'"“”‘’]/g, "").toLowerCase();
+        const itemCompact = compact(itemText);
+        const itemPlain = plain(itemText);
+        if (!itemCompact) return 0;
+        const companyKey = record.companyKey || ApplicationStore.normalizeCompany(record.company || "");
+        const titleKey = ApplicationStore.normalizeTitle(record.title || record.jobTitle || "");
+        const hrName = plain(record.hrName || "");
+        let score = 0;
+        let companyMatched = false;
+        let titleMatched = false;
+        let hrMatched = false;
+        const companyRaw = compact(record.company || "");
+        if (companyKey && companyKey.length >= 2 && itemCompact.includes(companyKey)) {
+          companyMatched = true;
+          score += 5;
+        } else if (companyRaw && companyRaw.length >= 2 && itemCompact.includes(companyRaw)) {
+          companyMatched = true;
+          score += 5;
+        } else if (companyKey && companyKey.length >= 4) {
+          const core = companyKey.replace(/(分公司|子公司|研究院|工作室|中心|事业部)$/g, "");
+          if (core.length >= 4 && itemCompact.includes(core)) {
+            companyMatched = true;
+            score += 4;
+          }
+        }
+        if (titleKey && titleKey.length >= 2 && itemPlain.includes(titleKey)) {
+          titleMatched = true;
+          score += 3;
+        }
+        if (hrName && hrName.length >= 2 && itemPlain.includes(hrName)) {
+          hrMatched = true;
+          score += 1;
+        }
+        if (companyKey) {
+          if (!companyMatched && !(titleMatched && hrMatched)) return 0;
+        } else if (!titleMatched && !hrMatched) {
+          return 0;
+        }
+        return score;
+      } catch (e) {
+        return 0;
+      }
+    },
+
+    async runFollowUpBatch() {
+      if (this._followUpBatchRunning) return;
+      if (typeof ForceGate !== "undefined" && ForceGate.started && ForceGate.isBlocked()) return;
+      if (typeof FollowUpManager === "undefined") return;
+      const cfg = FollowUpManager.getConfig();
+      if (!cfg.enabled) return;
+      if (!this.canRunFollowUpBatch || !this.canRunFollowUpBatch()) return;
+      if (Date.now() < (this._followUpBatchCooldownUntil || 0)) return;
+      const initialDue = FollowUpManager.getDueRecords();
+      if (!initialDue.length) return;
+      this._followUpBatchRunning = true;
+      const attempted = new Set();
+      let processed = 0;
+      let scrollTries = 0;
+      try {
+        const todayCount = FollowUpManager.getTodayCount();
+        const quota = cfg.maxPerDay > 0 ? Math.max(0, cfg.maxPerDay - todayCount) : 200;
+        if (quota <= 0) {
+          if (!this._followUpLimitLogged) {
+            this._followUpLimitLogged = true;
+            this.log(`自动跟进：今日已达上限（${cfg.maxPerDay}），剩余待跟进 ${initialDue.length} 个`);
+          }
+          return;
+        }
+        this._followUpLimitLogged = false;
+        this.log(`自动跟进：发现 ${initialDue.length} 个待跟进会话，开始自动逐个处理...`);
+        const scroller = typeof this.getChatListScrollContainer === "function" ? this.getChatListScrollContainer() : null;
+        if (scroller) {
+          try {
+            scroller.scrollTop = 0;
+            scroller.dispatchEvent(new Event("scroll", { bubbles: true }));
+          } catch (e) {
+            // 忽略
+          }
+          await this.delay(700);
+        }
+        const maxSteps = Math.min(80, Math.max(quota * 4 + 8, 16));
+        for (let step = 0; step < maxSteps && processed < quota; step++) {
+          if (typeof ForceGate !== "undefined" && ForceGate.started && ForceGate.isBlocked()) break;
+          const due = FollowUpManager.getDueRecords();
+          if (!due.length) break;
+          const items = this.getChatListItems ? this.getChatListItems() : [];
+          let best = null;
+          for (const item of items) {
+            if (!item || !item.text) continue;
+            for (const record of due) {
+              if (!record || attempted.has(record.id)) continue;
+              const score = this.matchFollowUpRecord(record, item.text);
+              if (score > 0 && (!best || score > best.score)) best = { item, record, score };
+            }
+          }
+          if (!best) {
+            const container = typeof this.getChatListScrollContainer === "function" ? this.getChatListScrollContainer() : null;
+            if (container && scrollTries < 10) {
+              const atBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 4;
+              if (!atBottom) {
+                container.scrollTop = Math.min(container.scrollHeight, container.scrollTop + Math.max(180, Math.floor(container.clientHeight * 0.8)));
+                container.dispatchEvent(new Event("scroll", { bubbles: true }));
+                scrollTries += 1;
+                await this.delay(900);
+                continue;
+              }
+            }
+            this._followUpBatchCooldownUntil = Date.now() + 60000;
+            this.log(`自动跟进：当前会话列表未找到匹配的待跟进会话（剩余 ${due.length} 个），稍后再试`);
+            break;
+          }
+          attempted.add(best.record.id);
+          const label = `${best.record.company || "未知公司"} · ${best.record.title || "岗位"}`;
+          this.log(`自动跟进：打开待跟进会话「${label}」...`);
+          try {
+            const clickTarget = best.item.el.querySelector(".figure, .avatar, [class*='avatar'], img") || best.item.el;
+            await this.simulateClick(clickTarget);
+          } catch (e) {
+            // 忽略单个会话点击异常
+          }
+          await this.delay(1600 + Math.floor(Math.random() * 800));
+          let waited = 0;
+          while (waited < 5000) {
+            const last = this.getLastConversationMessage ? this.getLastConversationMessage() : null;
+            if (last) break;
+            await this.delay(350);
+            waited += 350;
+          }
+          await this.delay(700);
+          while (this.processingMessage && waited < 9000) {
+            await this.delay(400);
+            waited += 400;
+          }
+          const chatInfo = this.getCurrentChatInfo ? this.getCurrentChatInfo() : { hrKey: "" };
+          const hrKey = chatInfo.hrKey || `followup-${best.record.id}`;
+          const sent = await this.tryAutoFollowUp(hrKey, best.record);
+          if (sent) {
+            processed += 1;
+            await this.delay(1000 + Math.floor(Math.random() * 700));
+          } else {
+            await this.delay(700);
+          }
+        }
+        if (processed > 0) this.log(`自动跟进：本轮已处理 ${processed} 个会话`);
+      } catch (error) {
+        this.log(`自动跟进批量处理出错：${(error && error.message) || error}`);
+      } finally {
+        this._followUpBatchRunning = false;
       }
     },
 
@@ -26122,6 +26370,11 @@
   };
 
   const RELEASE_NOTES = {
+    "1.0.9": [
+      "修复：自动跟进点击发送时误点上传图片按钮、弹出系统文件选择框且消息未发出的问题",
+      "新增：自动跟进支持自动查找并逐个打开待跟进会话，发送后自动切换到下一个（自动滚动会话列表）",
+      "优化：自动跟进不再依赖海投运行状态，打开聊天页或「我的沟通」后即可自动处理"
+    ],
     "1.0.8": [
       "调整：脚本「友情链接」弹窗移除同系列脚本的 GitHub 按钮，仅保留 Greasy Fork / ScriptCat",
       "优化：版本检测相关提示文案不再显示 GitHub 字样"
@@ -26653,6 +26906,29 @@
     }
   }
 
+  function startAutoFollowUpWatcher() {
+    try {
+      if (window.__vahAutoFollowUpWatcherStarted) return;
+      window.__vahAutoFollowUpWatcherStarted = true;
+      const tick = () => {
+        try {
+          if (typeof ForceGate !== "undefined" && ForceGate.started && ForceGate.isBlocked()) return;
+          if (typeof FollowUpManager === "undefined" || typeof Core === "undefined") return;
+          if (!FollowUpManager.getConfig().enabled) return;
+          if (Core._followUpBatchRunning) return;
+          if (!FollowUpManager.getDueRecords().length) return;
+          Core.runFollowUpBatch().catch(() => {});
+        } catch (e) {
+          // 忽略轮询异常
+        }
+      };
+      setTimeout(tick, 3000);
+      window.__vahAutoFollowUpWatcherTimer = setInterval(tick, 8000);
+    } catch (e) {
+      // 忽略
+    }
+  }
+
   async function init() {
     try {
       installScrollIsolation();
@@ -26686,6 +26962,7 @@
       if (ForceGate.isBlocked()) {
         return;
       }
+      startAutoFollowUpWatcher();
       const today = getToday();
       if (LiepinSite.isChatPage()) {
         Core.log(`欢迎使用${BRAND.chatName}，我将自动回复 HR 消息！`);
